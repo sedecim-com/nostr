@@ -65,15 +65,15 @@ Preguntas concretas para el revisor:
 
 | Superficie | Qué es | Stage |
 |---|---|---|
-| Web SaaS (SPA) | `apps/web-saas`, login con Acceso (Cognito) + npub, bóveda en IndexedDB | `https://nostr-stage.ai.acce.so` |
+| Web SaaS (SPA) | `apps/web-saas`, login con Acceso (Cognito) + npub, bóveda en IndexedDB | `https://nostr-stage.<BASE_DOMAIN>` |
 | Consola de administración | `apps/admin-console`, NIP-98 contra policy-engine e identity-service | servida por el edge de stage |
-| Relay principal (Buzz, upstream fijado por digest) | WebSocket Nostr, NIP-42, `/media`. El edge solo reenvía esas dos; el resto de rutas de Buzz y cómo se comprueba, en [`buzz-attack-surface.md`](buzz-attack-surface.md) (SEC-12) | `wss://nostr-stage-relay.ai.acce.so` |
-| Relay seguro (nostr-rs-relay + admisión nauthz) | Relay institucional con allowlist | `wss://nostr-stage-secure.ai.acce.so` |
-| identity-service | Cuentas, personas, enlaces, bóveda de backups (NIP-98 o token Cognito) | `https://nostr-stage-id.ai.acce.so` |
-| policy-engine | Sujetos, recursos, dispositivos, WebAuthn, auditoría (NIP-98 admin; bearer de servicio) | `https://nostr-stage-policy.ai.acce.so` |
-| indexer (espejo) | Lecturas derivadas, búsqueda, cursores (NIP-98 opcional/obligatorio) | `https://nostr-stage-mirror.ai.acce.so` |
-| blob-store (Blossom) | Subida/descarga por hash, autorización kind 24242 | `https://nostr-stage-blobs.ai.acce.so` |
-| managed-signer | Firma custodial, NIP-44, import/export, sesiones de dispositivo (Cognito o `sds_…`) | `https://nostr-stage-signer.ai.acce.so` |
+| Relay principal (Buzz, upstream fijado por digest) | WebSocket Nostr, NIP-42, `/media`. El edge solo reenvía esas dos; el resto de rutas de Buzz y cómo se comprueba, en [`buzz-attack-surface.md`](buzz-attack-surface.md) (SEC-12) | `wss://nostr-stage-relay.<BASE_DOMAIN>` |
+| Relay seguro (nostr-rs-relay + admisión nauthz) | Relay institucional con allowlist | `wss://nostr-stage-secure.<BASE_DOMAIN>` |
+| identity-service | Cuentas, personas, enlaces, bóveda de backups (NIP-98 o token Cognito) | `https://nostr-stage-id.<BASE_DOMAIN>` |
+| policy-engine | Sujetos, recursos, dispositivos, WebAuthn, auditoría (NIP-98 admin; bearer de servicio) | `https://nostr-stage-policy.<BASE_DOMAIN>` |
+| indexer (espejo) | Lecturas derivadas, búsqueda, cursores (NIP-98 opcional/obligatorio) | `https://nostr-stage-mirror.<BASE_DOMAIN>` |
+| blob-store (Blossom) | Subida/descarga por hash, autorización kind 24242 | `https://nostr-stage-blobs.<BASE_DOMAIN>` |
+| managed-signer | Firma custodial, NIP-44, import/export, sesiones de dispositivo (Cognito o `sds_…`) | `https://nostr-stage-signer.<BASE_DOMAIN>` |
 | notification-gateway | Registro de push opaco (NIP-98) y envío a servicios push | componente `deploy/k8s/components/notification-gateway` |
 | continuity-vault | Sobres opacos por cuenta (NIP-98 con la llave derivada de la de archivo, o token de Acceso), cuotas, retención y borrado; backend SeaweedFS o S3 | componente `deploy/k8s/components/continuity-vault` |
 | rotation-worker | Worker de rotaciones MLS del modo institucional: rotaciones y revocaciones con su token de servicio | componente `deploy/k8s/components/institutional` |
