@@ -2660,7 +2660,7 @@
    ],
    "sprint": "S10",
    "status": "Parcial",
-   "evidence": "deploy/k8s (kustomize base + overlay stage, scripts deploy/update/teardown), deploy/terraform/modules/acceso-nostr, deploy/README.md; validado con kustomize, kubeconform y terraform validate. Falta el terraform apply en infrastructure y el despliegue en sedecim-stage",
+   "evidence": "deploy/k8s (kustomize base + overlay stage, scripts deploy/update/teardown), deploy/terraform/modules/acceso-nostr, deploy/README.md; validado con kustomize, kubeconform y terraform validate. Falta el terraform apply en infrastructure y el despliegue en <CLUSTER_NAME>",
    "issue": 170
   },
   {

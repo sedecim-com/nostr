@@ -1,8 +1,8 @@
 # Despliegue del SaaS: Kubernetes, Terraform y monitorización
 
 Infraestructura como código de Acceso Nostr (NFR001-01) y monitorización del SLO (NFR001-02).
-Sigue las convenciones de Sedecim y de `buzz-hermes-stack/k8s`: cluster kops `sedecim-stage.k8s.local`
-(AWS `us-east-1`), imágenes solo desde ECR `212568716371.dkr.ecr.us-east-1.amazonaws.com`, secretos en
+Sigue las convenciones de Sedecim y de `buzz-hermes-stack/k8s`: cluster kops `<CLUSTER_NAME>`
+(AWS `us-east-1`), imágenes solo desde ECR `<AWS_ACCOUNT_ID>.dkr.ecr.us-east-1.amazonaws.com`, secretos en
 Secrets Manager `k8s/<env>/...`, y entrada por un NodePort registrado en un target group del ALB.
 
 > **Estado:** manifiestos, módulo Terraform y reglas de SLO validados en CI (job `deploy-config`:
@@ -20,7 +20,7 @@ Secrets Manager `k8s/<env>/...`, y entrada por un NodePort registrado en un targ
 | `k8s/components/institutional/` | Modo institucional (opt-in): `relay-allowlist`, allowlist de Buzz activado, secure-relay con admisión gRPC e indexer con políticas ([`docs/institutional.md`](../docs/institutional.md)). |
 | `k8s/components/notification-gateway/` | Push opaco (opt-in, ADR 0010). Con los relays de referencia no hay disparador seguro, así que no va en producción (OPS-20). |
 | `k8s/components/rds-postgres/` | Postgres gestionado (NFR001-03): quita el StatefulSet y apunta `DATABASE_URL` a RDS con TLS verificado ([runbook](../docs/runbooks/rds-postgres.md)). |
-| `k8s/overlays/stage/` | Stage: imágenes de ECR, hosts `*.ai.acce.so`, NodePort `31810`, monitorización y managed-signer. |
+| `k8s/overlays/stage/` | Stage: imágenes de ECR, hosts `*.<BASE_DOMAIN>`, NodePort `<NODE_PORT>`, monitorización y managed-signer. |
 | `k8s/scripts/` | `deploy.sh`, `update-stage.sh`, `teardown-stage.sh` y auxiliares (`generate-secret.sh`, `mirror-ecr-deps.sh`, `build-push.sh`). |
 | `k8s/values.env` | Valores de stage (ECR, contexto esperado, NodePort, host, IDs de Secrets Manager). |
 | `terraform/modules/acceso-nostr/` | Recursos AWS del proyecto para un entorno. |
@@ -52,7 +52,7 @@ Secrets Manager `k8s/<env>/...`, y entrada por un NodePort registrado en un targ
   `emptyDir` en `/tmp` donde la imagen lo permite. Excepción: el relay Buzz escribe repos git y deja la raíz
   escribible, como el chart upstream. El namespace aplica Pod Security `baseline` y avisa contra `restricted`.
 - **Secretos:** nunca en los manifiestos. `generate-secret.sh` construye el Secret `acceso-nostr-secrets`
-  desde Secrets Manager (`k8s/stage/acceso-nostr`, JSON clave/valor) y lo aplica aparte. La primera vez,
+  desde Secrets Manager (`<APP_SECRET_ID>`, JSON clave/valor) y lo aplica aparte. La primera vez,
   `--bootstrap` genera los valores con `scripts/init-env.sh` (el mismo generador que el `.env` self-hosted)
   y los guarda con `put-secret-value`. Terraform solo crea el contenedor del secreto: los valores no pasan
   por el estado de Terraform.
@@ -62,8 +62,8 @@ Secrets Manager `k8s/<env>/...`, y entrada por un NodePort registrado en un targ
   `acceso-nostr/<env>/managed-keys/`) y guarda sus llaves en `<usuario>_credentials`, de donde
   `generate-secret.sh` las copia al Secret. Con roles por pod: `create_iam_users = false` y
   `managed_signer_role_name`.
-- **Entrada:** un Deployment `edge` (nginx) en un NodePort (`31810`; el `31800` es de buzz-hermes).
-  Cada servicio conserva su host (como el `Caddyfile` de compose), todos bajo `*.ai.acce.so` para que los
+- **Entrada:** un Deployment `edge` (nginx) en un NodePort (`<NODE_PORT>`; el `<OTHER_NODE_PORT>` es de buzz-hermes).
+  Cada servicio conserva su host (como el `Caddyfile` de compose), todos bajo `*.<BASE_DOMAIN>` para que los
   cubra el certificado comodín: `nostr-stage` (web), `nostr-stage-relay`, `-secure`, `-blobs`, `-mirror`,
   `-id`, `-policy` y `-signer`. El TLS termina en el ALB. El ALB hace health check a `/_edge_health`.
   El edge toma la IP del cliente de `X-Forwarded-For` (solo confía en saltos privados, `real_ip_recursive`),
@@ -85,13 +85,13 @@ module "acceso_nostr_stage" {
   source = "git::https://github.com/sedecim-com/nostr.git//deploy/terraform/modules/acceso-nostr?ref=<commit>"
 
   environment            = "stage"
-  vpc_id                 = "vpc-7907b103"
-  node_port              = 31810
-  alb_listener_arn       = aws_lb_listener.<listener *.ai.acce.so>.arn
-  alb_listener_priority  = 90 # antes que la regla comodín *.ai.acce.so de buzz-hermes
-  node_security_group_id = "<SG de los nodos de sedecim-stage>"
-  alb_security_group_id  = "sg-0e939eb598c1416fb" # proxy
-  public_hosts           = ["nostr-stage.ai.acce.so", "nostr-stage-relay.ai.acce.so", /* ... */]
+  vpc_id                 = "<VPC_ID>"
+  node_port              = <NODE_PORT>
+  alb_listener_arn       = aws_lb_listener.<listener *.<BASE_DOMAIN>>.arn
+  alb_listener_priority  = 90 # antes que la regla comodín *.<BASE_DOMAIN> de buzz-hermes
+  node_security_group_id = "<SG de los nodos de <CLUSTER_NAME>>"
+  alb_security_group_id  = "<ALB_SECURITY_GROUP_ID>" # proxy
+  public_hosts           = ["nostr-stage.<BASE_DOMAIN>", "nostr-stage-relay.<BASE_DOMAIN>", /* ... */]
 }
 ```
 
@@ -101,14 +101,14 @@ Crea:
 
 | Recurso | Nombre (stage) | Uso |
 |---|---|---|
-| Secreto | `k8s/stage/acceso-nostr` | Secretos del stack (vacío; lo llena `generate-secret.sh --bootstrap`) |
+| Secreto | `<APP_SECRET_ID>` | Secretos del stack (vacío; lo llena `generate-secret.sh --bootstrap`) |
 | Llave KMS + alias | `alias/acceso-nostr-stage-managed-signer` | Envelope del managed-signer, rotación anual (ADR 0009) |
-| Política + usuario IAM | `acceso-nostr-stage-managed-signer`, `acceso_nostr_stage_managed_signer` | Permisos mínimos del signer; llaves en `acceso_nostr_stage_managed_signer_credentials` |
+| Política + usuario IAM | `acceso-nostr-stage-managed-signer`, `acceso_nostr_stage_managed_signer` | Permisos mínimos del signer; llaves en `<SIGNER_CREDENTIALS_SECRET_ID>` |
 | RDS PostgreSQL 17 Multi-AZ + KMS + SG + parameter group | `acceso-nostr-stage-postgres`, `alias/acceso-nostr-stage-rds` | NFR001-03: backups automáticos 14 días + PITR, TLS obligatorio, solo desde los nodos; contraseña maestra en Secrets Manager gestionada por RDS (`enable_rds`) |
 | Llave KMS del enclave (opcional) | `alias/acceso-nostr-stage-enclave-signer` | FR005-05: data keys solo para un enclave Nitro con los PCR esperados ([`docs/managed-enclave.md`](../docs/managed-enclave.md)); `enable_enclave_signer = false` por defecto |
 | Bucket S3 | `acceso-nostr-stage-backups-<cuenta>` | Backups: versionado, SSE-KMS, privado, expiración 35 días; usuario `acceso_nostr_stage_backups` sin permiso de borrado |
 | ECR | `acceso-nostr-*` | Imágenes propias y espejos (scan on push, últimas 30) |
-| Target group + regla + SG | `acceso-nostr-stage-edge` | ALB → NodePort 31810 (solo si se pasan `vpc_id`, `alb_listener_arn`, SGs) |
+| Target group + regla + SG | `acceso-nostr-stage-edge` | ALB → NodePort <NODE_PORT> (solo si se pasan `vpc_id`, `alb_listener_arn`, SGs) |
 
 Después del apply: añadir el ARN del target group (`alb_target_group_arn`) a `externalLoadBalancers` del
 InstanceGroup de kops, como en buzz-hermes.
@@ -118,12 +118,12 @@ Validación local (sin credenciales): `terraform fmt -check -recursive deploy/te
 
 ## Operar stage
 
-Orden previo: `terraform apply` (infrastructure) → certificado `*.ai.acce.so` en el listener (compartido con
+Orden previo: `terraform apply` (infrastructure) → certificado `*.<BASE_DOMAIN>` en el listener (compartido con
 buzz-hermes) → target group en el InstanceGroup de kops → rellenar `COGNITO_USER_POOL_ID` /
 `COGNITO_CLIENT_ID` en `k8s/overlays/stage/kustomization.yaml` y `files/web-config.json` → deploy.
 
 ```bash
-kops export kubecfg --name sedecim-stage.k8s.local --state <s3-state>
+kops export kubecfg --name <CLUSTER_NAME> --state <s3-state>
 
 ./deploy/k8s/scripts/deploy.sh --dry-run                    # plan (default: no sube ni aplica nada)
 ./deploy/k8s/scripts/deploy.sh --yes --bootstrap-secret     # primera vez: secreto + ECR + apply
@@ -132,7 +132,7 @@ kops export kubecfg --name sedecim-stage.k8s.local --state <s3-state>
 ```
 
 - Todos los scripts son **dry-run por defecto** y se niegan si el contexto de `kubectl` no contiene
-  `sedecim-stage`.
+  `<CLUSTER_NAME>`.
 - `deploy.sh` etiqueta las imágenes propias con el commit (`--tag` para otro) y se niega a construir con el
   árbol sucio.
 - `update-stage.sh` no borra el namespace ni los PVCs; espeja imágenes de terceros solo con `--mirror`;
@@ -140,8 +140,8 @@ kops export kubecfg --name sedecim-stage.k8s.local --state <s3-state>
   que ya no hay Jobs de inicialización que aplicar aparte.
 - `teardown-stage.sh` borra el namespace **con sus PVCs** (datos): hacer backup antes.
 
-Verificación manual tras el deploy: `https://nostr-stage.ai.acce.so/_edge_health`, NIP-11 en
-`https://nostr-stage-relay.ai.acce.so`, y `npm run test:interop` con `BUZZ_RELAY_URL=wss://nostr-stage-relay.ai.acce.so`.
+Verificación manual tras el deploy: `https://nostr-stage.<BASE_DOMAIN>/_edge_health`, NIP-11 en
+`https://nostr-stage-relay.<BASE_DOMAIN>`, y `npm run test:interop` con `BUZZ_RELAY_URL=wss://nostr-stage-relay.<BASE_DOMAIN>`.
 Grafana no se publica: `kubectl -n acceso-nostr port-forward svc/grafana 3000` (usuario `admin`, contraseña
 `GRAFANA_ADMIN_PASSWORD` del secreto).
 

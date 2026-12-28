@@ -43,7 +43,7 @@ Salidas de Terraform: `rds_instance_id`, `rds_endpoint`, `rds_port`, `rds_master
 ## Alta inicial (una vez por entorno)
 
 1. `terraform apply` en `infrastructure` con `enable_rds = true`, `rds_subnet_ids` (subredes privadas de
-   `vpc-7907b103` en dos AZ) y el SG de los nodos. Ver `deploy/terraform/examples/stage/main.tf`.
+   `<VPC_ID>` en dos AZ) y el SG de los nodos. Ver `deploy/terraform/examples/stage/main.tf`.
 2. Crear el rol de aplicación y las bases con el usuario maestro. El SG solo admite los nodos, así que se
    hace desde un pod:
 
@@ -53,7 +53,7 @@ Salidas de Terraform: `rds_instance_id`, `rds_endpoint`, `rds_port`, `rds_master
    MASTER_PW=$(aws secretsmanager get-secret-value --secret-id "$SECRET_ARN" --query SecretString --output text | jq -r .password)
    APP_PW=$(kubectl -n acceso-nostr get secret acceso-nostr-secrets -o jsonpath='{.data.POSTGRES_PASSWORD}' | base64 -d)
    kubectl -n acceso-nostr run rds-bootstrap --rm -i --restart=Never \
-     --image=212568716371.dkr.ecr.us-east-1.amazonaws.com/acceso-nostr-postgres:17-alpine \
+     --image=<AWS_ACCOUNT_ID>.dkr.ecr.us-east-1.amazonaws.com/acceso-nostr-postgres:17-alpine \
      --env=PGPASSWORD="$MASTER_PW" --env=APP_PW="$APP_PW" -- \
      sh -c 'psql "host='"$HOST"' user=acceso_admin dbname=postgres sslmode=require" -v ON_ERROR_STOP=1 -v app_pw="$APP_PW" <<SQL
    CREATE ROLE buzz LOGIN PASSWORD :'"'"'app_pw'"'"';
@@ -91,9 +91,9 @@ deploy/k8s/scripts/update-stage.sh --yes      # aplica el overlay con RDS; los p
 
 ```bash
 scripts/rds-failover-test.sh --db-instance-id acceso-nostr-stage-postgres \
-  --health-url https://nostr-stage-id.ai.acce.so/health            # plan (dry-run, sin AWS)
+  --health-url https://nostr-stage-id.<BASE_DOMAIN>/health            # plan (dry-run, sin AWS)
 scripts/rds-failover-test.sh --db-instance-id acceso-nostr-stage-postgres \
-  --health-url https://nostr-stage-id.ai.acce.so/health --report failover.json --yes
+  --health-url https://nostr-stage-id.<BASE_DOMAIN>/health --report failover.json --yes
 ```
 
 El script hace lo siguiente:
