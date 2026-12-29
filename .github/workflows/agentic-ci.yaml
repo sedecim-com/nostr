@@ -1,0 +1,92 @@
+# Se instala como .github/workflows/agentic-ci.yaml, junto a ci.yml (no lo sustituye).
+name: agentic-ci
+
+on:
+  pull_request:
+    branches: [agentic-dev]
+  push:
+    branches: [agentic-dev]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: agentic-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GITLEAKS_VERSION: 8.28.0
+  GITLEAKS_SHA256: a65b5253807a68ac0cafa4414031fd740aeb55f54fb7e55f386acb52e6a840eb
+
+jobs:
+  agentic-secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Secret scanning
+        run: |
+          curl -sSfL -o gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tgz" | sha256sum -c -
+          tar -xzf gitleaks.tgz gitleaks
+          ./gitleaks git --config .gitleaks.toml --redact --exit-code 1 .
+
+  agentic-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17.11-alpine3.24@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24
+        env:
+          POSTGRES_USER: sedecim
+          POSTGRES_PASSWORD: sedecim
+          POSTGRES_DB: sedecim_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U sedecim" --health-interval 5s --health-timeout 5s --health-retries 10
+      moto:
+        image: motoserver/moto:5.2.3@sha256:91fd602a21f49cf9eb82fdf474015a3c131d40104c8297ea6a2ca920708ae32c
+        ports: ["5055:5000"]
+    env:
+      TEST_DATABASE_URL: postgres://sedecim:sedecim@localhost:5432/sedecim_test
+      MOTO_ENDPOINT: http://localhost:5055
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run lint:claims
+      - name: Generated files are up to date
+        run: |
+          node scripts/backlog.mjs --check
+          node scripts/traceability.mjs --check
+          npx tsx scripts/disclosures.ts --check
+          npx tsx scripts/maturity.ts --check
+          npx tsx scripts/openapi.ts --check
+      - name: Wait for moto
+        run: curl -sf --retry 15 --retry-delay 2 --retry-connrefused -o /dev/null "$MOTO_ENDPOINT/moto-api/"
+      - name: Tests
+        run: npm test
+
+  ci-gate:
+    if: always()
+    needs: [agentic-secrets, agentic-checks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: All required jobs succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for r in $RESULTS; do test "$r" = success; done
