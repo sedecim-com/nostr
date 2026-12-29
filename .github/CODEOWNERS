@@ -1,0 +1,54 @@
+# Rutas sensibles que requieren revisión de sus dueños. Sin regla global.
+
+# Gobernanza, CI y cadena de suministro
+/.github/workflows/                          @vic2099 @cquinteroj
+/.github/CODEOWNERS                          @vic2099 @cquinteroj
+/.github/dependabot.yml                      @vic2099 @cquinteroj
+/.gitleaks.toml                              @vic2099 @cquinteroj
+
+# Contenedores, infraestructura y despliegue
+/Dockerfile                                  @vic2099 @cquinteroj
+/docker-compose.yml                          @vic2099 @cquinteroj
+/compose.tls.yml                             @vic2099 @cquinteroj
+/deploy/                                     @vic2099 @cquinteroj
+/infra/                                      @vic2099 @cquinteroj
+
+# Criptografía, custodia, autenticación y autorización
+/packages/nostr-core/                        @vic2099 @cquinteroj
+/packages/signer/                            @vic2099 @cquinteroj
+/packages/identity/                          @vic2099 @cquinteroj
+/packages/marmot-adapter/                    @vic2099 @cquinteroj
+/packages/encrypted-store/                   @vic2099 @cquinteroj
+/packages/continuity/                        @vic2099 @cquinteroj
+/packages/tor-network/                       @vic2099 @cquinteroj
+/packages/service-kit/                       @vic2099 @cquinteroj
+/services/managed-signer/                    @vic2099 @cquinteroj
+/services/policy-engine/                     @vic2099 @cquinteroj
+/services/identity-service/                  @vic2099 @cquinteroj
+/services/continuity-vault/                  @vic2099 @cquinteroj
+/services/rotation-worker/                   @vic2099 @cquinteroj
+
+# Migraciones de base de datos
+/packages/service-kit/migrations/            @vic2099 @cquinteroj
+/services/indexer/migrations/                @vic2099 @cquinteroj
+/services/identity-service/migrations/       @vic2099 @cquinteroj
+/services/policy-engine/migrations/          @vic2099 @cquinteroj
+/services/managed-signer/migrations/         @vic2099 @cquinteroj
+/services/continuity-vault/migrations/       @vic2099 @cquinteroj
+
+# Release, verificación, respaldo y restauración
+/scripts/release-gate.mjs                    @vic2099 @cquinteroj
+/scripts/verify-release.sh                   @vic2099 @cquinteroj
+/scripts/build-image.sh                      @vic2099 @cquinteroj
+/scripts/rebuild-image.sh                    @vic2099 @cquinteroj
+/scripts/image-sbom.sh                       @vic2099 @cquinteroj
+/scripts/image-sbom-check.mjs                @vic2099 @cquinteroj
+/scripts/init-env.sh                         @vic2099 @cquinteroj
+/scripts/backup.sh                           @vic2099 @cquinteroj
+/scripts/restore.sh                          @vic2099 @cquinteroj
+/scripts/scan-logs.sh                        @vic2099 @cquinteroj
+
+# Aprobaciones, auditorías y threat models
+/docs/legal/approvals/                       @vic2099 @cquinteroj
+/docs/security/audits/                       @vic2099 @cquinteroj
+/docs/threat-models/approvals/               @vic2099 @cquinteroj
